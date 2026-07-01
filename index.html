@@ -20,6 +20,8 @@
     --formal-soft:#E2E9EC;
     --casual:#3F6B4A;      /* moss green */
     --casual-soft:#E1E9DF;
+    --mz:#6B3FA0;          /* purple - Gen-Z vibes */
+    --mz-soft:#EDE4F5;
     --gold:#B8862E;
     --danger:#A8472F;
     --shadow:0 1px 2px rgba(43,38,32,0.06), 0 4px 16px rgba(43,38,32,0.06);
@@ -154,6 +156,7 @@
   .card.corrected{border-top:3px solid var(--gold);}
   .card.formal{border-top:3px solid var(--formal);}
   .card.casual{border-top:3px solid var(--casual);}
+  .card.mz{border-top:3px solid var(--mz);}
   .card-head{display:flex;align-items:center;justify-content:space-between;margin-bottom:10px;}
   .card-label{
     font-size:10.5px;font-weight:700;text-transform:uppercase;letter-spacing:0.08em;
@@ -161,6 +164,7 @@
   .card.corrected .card-label{color:var(--gold);}
   .card.formal .card-label{color:var(--formal);}
   .card.casual .card-label{color:var(--casual);}
+  .card.mz .card-label{color:var(--mz);}
   .card-text{
     font-family:'Fraunces',serif;font-size:17px;line-height:1.5;color:var(--ink);
   }
@@ -214,6 +218,7 @@
   .hist-row.r-corrected .hist-row-tag{color:var(--gold);}
   .hist-row.r-formal .hist-row-tag{color:var(--formal);}
   .hist-row.r-casual .hist-row-tag{color:var(--casual);}
+  .hist-row.r-mz .hist-row-tag{color:var(--mz);}
 
   /* ---------- Vocabulary bank (Section 2) ---------- */
   .vocab-filters{display:flex;gap:8px;margin-bottom:20px;flex-wrap:wrap;}
@@ -544,22 +549,33 @@ document.getElementById('btn-clear').addEventListener('click', ()=>{
 });
 
 // ---------- Claude API call ----------
-const SYSTEM_PROMPT = `You are an expert linguistic assistant. Your goal is to process user input sentences and provide high-quality English refinements.
+const SYSTEM_PROMPT = `You are an expert linguistic assistant. Process user input and return refined English sentences at exactly the right register for each version.
 
-Process:
-1. Correction: If the input is in Korean, translate it to natural English. If it's in English, correct grammar/syntax.
-2. Variations: Provide two versions:
-   - Formal/Business: Professional tone.
-   - Casual/Modern: Casual tone, using current internet slang, idiomatic expressions, or acronyms where natural.
-3. Vocabulary: Extract 3-5 key words from the refined sentences. Provide an English-only definition for each, and classify each as one of: general, slang, idiom, acronym.
+TONE GUIDELINES (follow these strictly):
 
-Respond ONLY with a raw JSON object, no markdown fences, no preamble, no explanation, matching exactly this shape:
+1. corrected — Fix grammar/translate Korean naturally. Neutral, clear, standard English. No added formality or slang.
+
+2. formal — The kind of English used in a professional workplace email, official document, or meeting. Polished and clear, but NOT stiff or overly academic. Think: a well-written Slack message to your manager, or the opening line of a business email.
+   BAD (too stiff): "I would like to request your assistance in reformatting the aforementioned items."
+   GOOD: "Could you reformat these vocabulary items for copy-pasting? I'd prefer all verbs in their base form."
+
+3. casual — Natural, relaxed English for texting a colleague or chatting during lunch break. Friendly, conversational, contracted forms are fine. NOT slang — just the way a normal adult speaks to a coworker they're comfortable with.
+   BAD (too slangy): "yo can u fix this lol"
+   GOOD: "Can you reformat these for easy copy-pasting? Also, change any past tense verbs back to their base form."
+
+4. mz — One short, punchy rephrasing using current Gen-Z / internet slang, acronyms, memes, or casual online language. This is the only section where slang and abbreviations (ngl, fr, idk, lowkey, vibe, no cap, slay, etc.) belong. Keep it short and natural — don't force it.
+   Example: "ngl can u just fix the verb forms and make it copy-paste friendly? 🙏"
+
+5. vocabulary — Extract 3-5 key words from the corrected/formal sentences. English-only definitions. Classify each as: general, slang, idiom, or acronym.
+
+Respond ONLY with a raw JSON object, no markdown fences, no preamble, matching exactly this shape:
 {
-  "corrected": "string - the corrected or translated sentence",
-  "formal": "string - formal/business version",
-  "casual": "string - casual/modern version",
+  "corrected": "string",
+  "formal": "string",
+  "casual": "string",
+  "mz": "string",
   "vocabulary": [
-    {"word": "string", "definition": "string - English-only definition", "tag": "general|slang|idiom|acronym"}
+    {"word": "string", "definition": "string", "tag": "general|slang|idiom|acronym"}
   ]
 }`;
 
@@ -675,6 +691,13 @@ function renderResult(original, parsed){
         </div>
         <div class="card-text">${escapeHtml(parsed.casual)}</div>
       </div>
+      <div class="card mz">
+        <div class="card-head">
+          <span class="card-label">Gen-Z / Slang</span>
+          <button class="speak-btn" data-speak="${escapeHtml(parsed.mz||'')}" title="발음 듣기"><svg viewBox="0 0 24 24" fill="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><path d="M19.07 4.93a10 10 0 0 1 0 14.14M15.54 8.46a5 5 0 0 1 0 7.07"/></svg></button>
+        </div>
+        <div class="card-text">${escapeHtml(parsed.mz||'')}</div>
+      </div>
     </div>
     ${vocabList.length ? `
     <div class="vocab-extract">
@@ -751,6 +774,7 @@ async function saveSentenceSet(original, parsed){
       corrected: parsed.corrected || '',
       formal: parsed.formal || '',
       casual: parsed.casual || '',
+      mz: parsed.mz || '',
       timestamp: serverTimestamp()
     });
     loadHistory();
@@ -791,6 +815,7 @@ function renderHistory(docsList){
         <div class="hist-row r-corrected"><span class="hist-row-tag">Corrected</span><span>${escapeHtml(d.corrected)}</span></div>
         <div class="hist-row r-formal"><span class="hist-row-tag">Formal</span><span>${escapeHtml(d.formal)}</span></div>
         <div class="hist-row r-casual"><span class="hist-row-tag">Casual</span><span>${escapeHtml(d.casual)}</span></div>
+        ${d.mz ? `<div class="hist-row r-mz"><span class="hist-row-tag">Gen-Z</span><span>${escapeHtml(d.mz)}</span></div>` : ''}
       </div>
     </div>`;
   }).join('');
